@@ -4,6 +4,7 @@ I wanted to make the Band indicators bigger, and not have the entire screen flas
 
 Other than that it is unchanged.  ???refer to the discussion on https://www.rdforum.org/threads/144841/    Kennega's V1G2 Remote Display
 
+See Wiki for installation instructions.
 
 # ESP32 Remote Display for Valentine One (Gen 2)
 
