@@ -1,3 +1,10 @@
+This is a fork of the perfectly fine original by Kenny Garreau.
+
+I wanted to make the Band indicators bigger, and not have the entire screen flash all the time on multiple bogeys...finally I wanted a very obvious LASER warning.
+
+Other than that it is unchanged.  ???refer to the discussion on https://www.rdforum.org/threads/144841/    Kennega's V1G2 Remote Display
+
+
 # ESP32 Remote Display for Valentine One (Gen 2)
 
 This is a remote display for the Valentine One Gen 2 radar detector written in C++, inspired by SquirrelMaster on [rdforum](http://rdforum.org)
