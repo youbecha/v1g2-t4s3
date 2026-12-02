@@ -36,6 +36,8 @@ typedef struct _objects_t {
     lv_obj_t *nav_logo_enabled;
     lv_obj_t *nav_logo_disabled;
     lv_obj_t *band_ka;
+    lv_obj_t *band_priority;
+    lv_obj_t *laser_banner;
     lv_obj_t *automutespeed;
     lv_obj_t *vehiclespeed;
     lv_obj_t *band_laser;

@@ -442,7 +442,7 @@ void create_screen_main() {
         {
         objects.prio_bar_container = lv_obj_create(parent_obj);
         lv_obj_set_size(objects.prio_bar_container, 64, 192);
-        lv_obj_set_pos(objects.prio_bar_container, 98, 100);
+        lv_obj_set_pos(objects.prio_bar_container, 140, 100);
         lv_obj_set_style_bg_opa(objects.prio_bar_container, LV_OPA_TRANSP, 0); // Transparent
         lv_obj_set_style_border_width(objects.prio_bar_container, 0, 0);       // No border
         lv_obj_clear_flag(objects.prio_bar_container, LV_OBJ_FLAG_CLICKABLE);
@@ -532,37 +532,40 @@ void create_screen_main() {
             lv_obj_set_style_text_color(obj, lv_color_hex(default_color), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
         }
-        // band_ka
+        // band_ka, band_k, and band_x stay hidden. One priority label replaces them.
         {
             lv_obj_t *obj = lv_label_create(objects.alert_info_container);
             objects.band_ka = obj;
-            lv_obj_set_pos(obj, 0, 112);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_label_set_text(obj, "KA");
-            lv_obj_set_style_text_font(obj, &ui_font_alarmclock_36, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_color(obj, lv_color_hex(default_color), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
         }
-        // band_k
         {
             lv_obj_t *obj = lv_label_create(objects.alert_info_container);
             objects.band_k = obj;
-            lv_obj_set_pos(obj, 0, 150);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_label_set_text(obj, "K");
-            lv_obj_set_style_text_font(obj, &ui_font_alarmclock_36, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_color(obj, lv_color_hex(default_color), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
         }
-        // band_x
         {
             lv_obj_t *obj = lv_label_create(objects.alert_info_container);
             objects.band_x = obj;
-            lv_obj_set_pos(obj, 0, 188);
+            lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        }
+        // priority radar band: KA, else K, else X
+        {
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.band_priority = obj;
+            lv_obj_set_pos(obj, 0, 142);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_label_set_text(obj, "X");
-            lv_obj_set_style_text_font(obj, &ui_font_alarmclock_36, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text(obj, "");
+            lv_obj_set_style_text_font(obj, &ui_font_alarmclock_96, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(default_color), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        }
+        {
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.laser_banner = obj;
+            lv_label_set_text(obj, "LASER");
+            lv_obj_set_style_text_font(obj, &ui_font_alarmclock_112, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_align(obj, LV_ALIGN_CENTER, 0, 0);
             lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
         }
         // initialize blinking object mapping
@@ -571,10 +574,6 @@ void create_screen_main() {
             register_blinking_image(BLINK_FRONT, objects.front_arrow);
             register_blinking_image(BLINK_SIDE, objects.side_arrow);
             register_blinking_image(BLINK_REAR, objects.rear_arrow);
-            register_blinking_image(BLINK_X, objects.band_x);
-            register_blinking_image(BLINK_K, objects.band_k);
-            register_blinking_image(BLINK_KA, objects.band_ka);
-            register_blinking_image(BLINK_LASER, objects.band_laser);
         }
     }
 }
@@ -690,6 +689,69 @@ void tick_status_bar() {
     }
 }
 
+static bool radar_band_active(void) {
+    return get_var_kaAlert() || get_var_kAlert() || get_var_xAlert();
+}
+
+/* Laser alone owns the screen. Laser plus radar alternates with the radar readout. */
+static bool laser_screen_active(void) {
+    if (!get_var_laserAlert()) {
+        return false;
+    }
+    if (!radar_band_active()) {
+        return true;
+    }
+    return ((getMillis() / 1200) % 2) == 0;
+}
+
+static void hide_radar_readout(void) {
+    lv_obj_t *objs[] = {
+        objects.alert_table, objects.mute_logo, objects.photo_type,
+        objects.photo_image, objects.band_priority, objects.rear_arrow,
+        objects.side_arrow, objects.front_arrow, objects.prio_bar_container,
+        objects.bogey_count, objects.prioalertfreq, objects.default_mode,
+        objects.custom_freq_en, objects.mode_type, objects.overlay_mode
+    };
+
+    for (int i = 0; i < (int)(sizeof(objs) / sizeof(objs[0])); i++) {
+        if (objs[i] != NULL) {
+            lv_obj_add_flag(objs[i], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+static bool laserOverlayOn = false;
+static int laserFlashOn = -1;
+
+static void apply_laser_screen(void) {
+    hide_radar_readout();
+
+    int on = ((getMillis() / 300) % 2) == 0;
+    if (on == laserFlashOn && laserOverlayOn) {
+        return;
+    }
+    laserFlashOn = on;
+    laserOverlayOn = true;
+
+    if (on) {
+        lv_obj_clear_flag(objects.laser_banner, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(objects.main, lv_color_hex(0xffff0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    } else {
+        lv_obj_add_flag(objects.laser_banner, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(objects.main, lv_color_hex(0xff000000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+}
+
+static void clear_laser_screen(void) {
+    if (!laserOverlayOn) {
+        return;
+    }
+    laserOverlayOn = false;
+    laserFlashOn = -1;
+    lv_obj_add_flag(objects.laser_banner, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_bg_color(objects.main, lv_color_hex(0xff000000), LV_PART_MAIN | LV_STATE_DEFAULT);
+}
+
 void tick_alertTable() {
     static int lastTableSize = -1;
     //static bool lastVisibility = false;
@@ -700,6 +762,11 @@ void tick_alertTable() {
     bool currentVisibility = get_showAlertTable();
     bool currentMute = get_var_muted();
     bool currentMuteGray = get_var_muteToGray();
+
+    if (laser_screen_active()) {
+        lv_obj_add_flag(objects.alert_table, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
 
     // set visibility
     // if (currentVisibility != lastVisibility) {
@@ -737,7 +804,6 @@ void tick_screen_main() {
     uint8_t alertCount = get_var_alertCount();
     int numBars = get_var_prioBars();
     bool showBogeys = get_var_showBogeys();
-    bool laserAlert = get_var_laserAlert();
     static bool barsCleared = true;
     static bool idleStateSet = false;
 
@@ -758,12 +824,12 @@ void tick_screen_main() {
         lastNumBars = numBars;
     }
 
-    if (alertPresent) {
-        // if (laserAlert) {
-        //     enter_laser_mode();
-        // } else {
-        //uint32_t now = lv_tick_get();
-        
+    bool laserScreen = laser_screen_active();
+
+    if (laserScreen) {
+        idleStateSet = false;
+    } else if (alertPresent) {
+        clear_laser_screen();
         // Front Arrow
         {
             bool new_val = get_var_arrowPrioFront();  // true if enabled
@@ -822,7 +888,10 @@ void tick_screen_main() {
                     lv_label_set_text(objects.prioalertfreq, new_val);
                 }
                 tick_value_change_obj = NULL;
-            } 
+            }
+            if (lv_obj_has_flag(objects.prioalertfreq, LV_OBJ_FLAG_HIDDEN)) {
+                lv_obj_clear_flag(objects.prioalertfreq, LV_OBJ_FLAG_HIDDEN);
+            }
         }
         // Update Priority Bars
         {
@@ -854,51 +923,23 @@ void tick_screen_main() {
                 tick_value_change_obj = NULL;
             }
         }
-        // KA alert
+        // Priority radar band: Ka, then K, then X
         {
-            bool new_val = get_var_kaAlert();  // true if enabled
-            bool is_hidden = lv_obj_has_flag(objects.band_ka, LV_OBJ_FLAG_HIDDEN);
+            const char *band = NULL;
+            if (get_var_kaAlert()) band = "KA";
+            else if (get_var_kAlert()) band = "K";
+            else if (get_var_xAlert()) band = "X";
 
-            if (new_val == is_hidden && !blink_images[BLINK_KA]) {
-                LV_LOG_INFO("paint ka");
-                tick_value_change_obj = objects.band_ka;
-                new_val ? lv_obj_clear_flag(objects.band_ka, LV_OBJ_FLAG_HIDDEN) 
-                        : lv_obj_add_flag(objects.band_ka, LV_OBJ_FLAG_HIDDEN);
-                tick_value_change_obj = NULL;
-            }
-        }
-        // K alert
-        {
-            bool new_val = get_var_kAlert(); // true if enabled
-            bool is_hidden = lv_obj_has_flag(objects.band_k, LV_OBJ_FLAG_HIDDEN); // true if hidden
-
-            if (new_val == is_hidden) {
-                LV_LOG_INFO("paint k");
-                tick_value_change_obj = objects.band_k;
-                if (new_val) { 
-                    lv_obj_clear_flag(objects.band_k, LV_OBJ_FLAG_HIDDEN);
+            if (band) {
+                const char *cur = lv_label_get_text(objects.band_priority);
+                if (strcmp(cur, band) != 0) {
+                    lv_label_set_text(objects.band_priority, band);
                 }
-                else {
-                    lv_obj_add_flag(objects.band_k, LV_OBJ_FLAG_HIDDEN);
+                if (lv_obj_has_flag(objects.band_priority, LV_OBJ_FLAG_HIDDEN)) {
+                    lv_obj_clear_flag(objects.band_priority, LV_OBJ_FLAG_HIDDEN);
                 }
-                tick_value_change_obj = NULL;
-            }
-        }
-        // X alert
-        {
-            bool new_val = get_var_xAlert(); // true if enabled
-            bool is_hidden = lv_obj_has_flag(objects.band_x, LV_OBJ_FLAG_HIDDEN); // true if hidden
-
-            if (new_val == is_hidden) {
-                LV_LOG_INFO("paint x");
-                tick_value_change_obj = objects.band_x;
-                if (new_val) { 
-                    lv_obj_clear_flag(objects.band_x, LV_OBJ_FLAG_HIDDEN);
-                }
-                else { 
-                    lv_obj_add_flag(objects.band_x, LV_OBJ_FLAG_HIDDEN);
-                }
-                tick_value_change_obj = NULL;
+            } else if (!lv_obj_has_flag(objects.band_priority, LV_OBJ_FLAG_HIDDEN)) {
+                lv_obj_add_flag(objects.band_priority, LV_OBJ_FLAG_HIDDEN);
             }
         }
         // Photo Alert
@@ -938,11 +979,11 @@ void tick_screen_main() {
         lv_obj_t * objs_to_hide[] = {
             objects.alert_table, objects.mute_logo, objects.photo_type,
             objects.photo_image, objects.band_x, objects.band_k, 
-            objects.band_ka, objects.rear_arrow, objects.side_arrow, 
+            objects.band_ka, objects.band_priority, objects.laser_banner, objects.rear_arrow, objects.side_arrow, 
             objects.front_arrow, objects.prio_bar_container,
         };
 
-        for(int i = 0; i < 11 ; i++) {
+        for(int i = 0; i < (int)(sizeof(objs_to_hide) / sizeof(objs_to_hide[0])); i++) {
             // Option A: Fade all at once (there's a noticeable lag?)
             //fade_out_and_hide(objs_to_hide[i], 0);
             
@@ -972,23 +1013,19 @@ void tick_screen_main() {
 
         if (!target) {
             LV_LOG_ERROR("Error: %s is NULL!", useDefault ? "objects.default_mode" : "objects.mode_type");
-            return;
         }
-    
-        if (!new_val && get_var_bt_connected()) {
+        else if (!new_val && get_var_bt_connected()) {
             LV_LOG_ERROR("Error: get_var_logicmode() returned NULL!");
-            return;
         }
-    
+        else {
         static int lastAlertCount = -1;
+        if (alertPresent && useDefault && !laserScreen &&
+            lv_obj_has_flag(objects.bogey_count, LV_OBJ_FLAG_HIDDEN)) {
+            lv_obj_clear_flag(objects.bogey_count, LV_OBJ_FLAG_HIDDEN);
+        }
         // Alert present = show the bogey counter, hide the mode + custom freq indicator
-        if (alertPresent && useDefault && (lastAlertCount != alertCount)) {
-            if (laserAlert) {
-                LV_LOG_INFO("update UI to LASER alert");
-                lv_obj_add_flag(objects.default_mode, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(objects.custom_freq_en, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(objects.bogey_count, LV_OBJ_FLAG_HIDDEN);
-            } else {
+        if (alertPresent && useDefault && !laserScreen && (lastAlertCount != alertCount)) {
+            {
                 LV_LOG_INFO("update UI bogey count to %d", alertCount);
                 if (lv_obj_has_flag(objects.bogey_count, LV_OBJ_FLAG_HIDDEN)) {
                     LV_LOG_INFO("un-hiding bogey count");
@@ -1050,6 +1087,13 @@ void tick_screen_main() {
 
                 lastAlertCount = -1;
         }
+        }
+    }
+
+    if (laserScreen) {
+        apply_laser_screen();
+    } else {
+        clear_laser_screen();
     }
 }
 

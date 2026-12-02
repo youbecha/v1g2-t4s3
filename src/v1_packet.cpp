@@ -200,23 +200,6 @@ void compareBandArrows(const BandArrowData& arrow1, const BandArrowData& arrow2)
 
     bool anyBandActive = false;
 
-    // Update band blinking
-    if (arrow1.ka != arrow2.ka && arrow1.ka) {
-        enable_blinking(BLINK_KA);
-    }
-    
-    if (arrow1.k != arrow2.k && arrow1.k) {
-        enable_blinking(BLINK_K);
-    }
-    
-    if (arrow1.x != arrow2.x && arrow1.x) {
-        enable_blinking(BLINK_X);
-    }
-    
-    if (arrow1.laser != arrow2.laser && arrow1.laser) {
-        enable_blinking(BLINK_LASER);
-    }
-
     // Update arrow blinking
     if (arrow1.front != arrow2.front && arrow1.front) {
         enable_blinking(BLINK_FRONT);
@@ -254,8 +237,6 @@ void compareBandArrows(const BandArrowData& arrow1, const BandArrowData& arrow2)
             set_var_muted(false);
             reqMuteOff();
         }
-        set_var_prio_alert_freq("LASER");
-        set_var_prioBars(7);
 
         if (front_state.active || rear_state.active) {
             enable_blinking(front_state.active ? BLINK_FRONT : BLINK_REAR);
